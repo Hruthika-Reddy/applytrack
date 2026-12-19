@@ -148,11 +148,13 @@ describe('Applications API', () => {
     expect([read.status, edit.status, del.status]).toEqual([404, 404, 404]);
     expect(list.body.total).toBe(0);
     expect((await Application.findById(created.body._id)).company).toBe('Mine');
+    expect((await Application.findById(created.body._id)).status).toBe('Applied');
   });
 
   test('stats counts applications by status', async () => {
     const past = new Date(Date.now() - 86400000).toISOString();
     await request(app).post('/api/applications').set(auth(token)).send({ company: 'A', role: 'R', status: 'Applied', followUpDate: past });
+    // Fixed: Code0 had removed .set(auth(token)) from the next two lines, which broke this test
     await request(app).post('/api/applications').set(auth(token)).send({ company: 'B', role: 'R', status: 'Applied' });
     await request(app).post('/api/applications').set(auth(token)).send({ company: 'C', role: 'R', status: 'Offer' });
 
@@ -161,5 +163,37 @@ describe('Applications API', () => {
     expect(res.body.total).toBe(3);
     expect(res.body.byStatus).toMatchObject({ Applied: 2, Offer: 1, Interview: 0 });
     expect(res.body.dueFollowUps).toBe(1);
+  });
+
+  // Added with Code0: another user must not be able to change status or delete
+  test("another user cannot modify another user's application status or delete it", async () => {
+    const myRes = await request(app)
+      .post('/api/applications')
+      .set(auth(token))
+      .send({ company: 'MyApp', role: 'Intern' });
+    const myId = myRes.body._id;
+
+    // Register another user so we have a different token
+    const otherToken = await registerAndGetToken('b@test.com');
+
+    // Other user tries to update status on myId → expect 404
+    const update = await request(app)
+      .put(`/api/applications/${myId}`)
+      .set(auth(otherToken))
+      .send({ status: 'Offer' });
+    expect(update.status).toBe(404);
+
+    // Other user tries to delete myId → expect 404
+    const del = await request(app).delete(`/api/applications/${myId}`).set(auth(otherToken));
+    expect(del.status).toBe(404);
+
+    // List for the other user should not contain myId and total 0
+    const list = await request(app).get('/api/applications').set(auth(otherToken));
+    expect(list.body.total).toBe(0);
+
+    // The original application's record in the database must be unchanged
+    const origDoc = await Application.findById(myId);
+    expect(origDoc.company).toBe('MyApp');
+    expect(origDoc.status).toBe('Applied');
   });
 });
