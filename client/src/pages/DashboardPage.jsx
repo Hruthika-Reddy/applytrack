@@ -15,7 +15,7 @@ export default function DashboardPage() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [editing, setEditing] = useState(null); // null = closed, {} = new, {...app} = edit
+  const [editing, setEditing] = useState(null); 
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -24,14 +24,29 @@ export default function DashboardPage() {
       const params = { page, limit: LIMIT, sort: filters.sort };
       if (filters.search) params.search = filters.search;
       if (filters.status) params.status = filters.status;
-      const [list, s] = await Promise.all([applicationsApi.list(params), applicationsApi.stats()]);
-      // If we deleted the last item on the last page, step back a page.
+
+      
+      const [listResult, statsResult] = await Promise.allSettled([
+        applicationsApi.list(params),
+        applicationsApi.stats(),
+      ]);
+
+      
+      if (listResult.status === 'rejected') throw listResult.reason;
+      const list = listResult.value;
+
+      
       if (list.items.length === 0 && page > 1) {
         setPage(page - 1);
         return;
       }
       setData(list);
-      setStats(s);
+
+      if (statsResult.status === 'fulfilled') {
+        setStats(statsResult.value);
+      } else {
+        setError(`Could not load statistics: ${getErrorMessage(statsResult.reason)}`);
+      }
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
