@@ -66,10 +66,7 @@ applytrack/
 │   ├── pages/                # Login, Register, Dashboard
 │   └── components/           # StatsBar, Filters, ApplicationForm, ApplicationList, Pagination
 └── docs/
-    ├── screenshots/          # App, test and Code0 screenshots
-    ├── CODE0_LOG.md          # Code0 usage plan
-    └── WALKTHROUGH.md        # Code walkthrough
-```
+    ├── screenshots/          # App, test and Code0 
 
 **Request flow — `PUT /api/applications/:id`:**
 `protect` (verifies JWT, loads user) → `idRule` + `updateRules` (validate input) → `validate` (returns 400 on errors) → `update` controller (finds the application owned by this user, applies only allowed fields, saves) → JSON response. Errors go to `errorHandler`.
