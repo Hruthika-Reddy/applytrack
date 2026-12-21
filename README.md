@@ -60,11 +60,15 @@ applytrack/
 │   │   ├── middleware/       # auth (JWT), validate, errorHandler
 │   │   └── utils/            # ApiError, asyncHandler
 │   └── tests/                # Jest + Supertest API tests
-└── client/src/
-    ├── api/client.js         # Axios instance, token handling, API calls
-    ├── context/AuthContext.jsx
-    ├── pages/                # Login, Register, Dashboard
-    └── components/           # StatsBar, Filters, ApplicationForm, ApplicationList, Pagination
+├── client/src/
+│   ├── api/client.js         # Axios instance, token handling, API calls
+│   ├── context/AuthContext.jsx
+│   ├── pages/                # Login, Register, Dashboard
+│   └── components/           # StatsBar, Filters, ApplicationForm, ApplicationList, Pagination
+└── docs/
+    ├── screenshots/          # App, test and Code0 screenshots
+    ├── CODE0_LOG.md          # Code0 usage plan
+    └── WALKTHROUGH.md        # Code walkthrough
 ```
 
 **Request flow — `PUT /api/applications/:id`:**
@@ -118,7 +122,7 @@ cd client
 npm run dev
 ```
 
-Open the URL shown by Vite (http://localhost:5173), create an account and start adding applications.
+Open the URL shown by Vite (usually http://localhost:5173), create an account and start adding applications.
 
 ### Running the tests
 
@@ -133,13 +137,20 @@ The tests use a temporary in-memory MongoDB (downloaded on the first run), so th
 
 ## 7. Screenshots
 
-| Login | Dashboard | Add / edit form |
-|---|---|---|
-| ![Login](docs/screenshots/login.png) | ![Dashboard](docs/screenshots/dashboard.png) | ![Form](docs/screenshots/form.png) |
+### Login
+![Login](docs/screenshots/login.png)
 
-**Error handling:** when the stats endpoint fails, the list still loads and an error message is shown:
+### Dashboard
+![Dashboard](docs/screenshots/dashboard.png)
 
+### Add / edit application
+![Application form](docs/screenshots/form.png)
+
+### Error handling — stats request fails, list still loads
 ![Stats failure handling](docs/screenshots/stats-failure.png)
+
+### Automated tests — 20 passing
+![Tests passing](docs/screenshots/tests-passing.png)
 
 ## 8. AI development experience — Code0
 
@@ -157,19 +168,34 @@ The free model was also sometimes slow. My first, longer question did not get an
 - **What I verified independently:** I opened the routes, validators and controller files and checked each point. The endpoint list and the route-order note were correct. However, Code0 described the file as managing "application rules". This is wrong: `listRules`, `createRules` and `idRule` are express-validator rule arrays from `validators/index.js`, while the resource being managed is job applications (the `Application` model, handled in `applicationController.js`).
 - **Final outcome:** Confirmed the route structure and middleware order. No code change was needed.
 
+![Code0 task 1](docs/screenshots/code0-task1-routes.png)
+
 ### Task 2 — Code review of DashboardPage.jsx and a fix for stats failures
 - **What I asked Code0:** "Review client/src/pages/DashboardPage.jsx for bugs or improvements." Then: "Only fix the Promise.all issue: if /stats fails, the application list should still load and show. Use Promise.allSettled."
 - **How it helped:** Its review raised one real issue: the list and stats were loaded with `Promise.all`, so a failure of the stats request also stopped the list from showing. It proposed using `Promise.allSettled`.
 - **What I verified independently:**
   - I checked each finding against the code and rejected most of them. The "blocker" (stale data after stepping back a page) is not a bug, because `setPage` changes `page`, which recreates `load` and triggers the `useEffect` to refetch. The "no empty state" finding is wrong, because `ApplicationList` already shows an empty-state message. `LIMIT = 8` is sent to the backend as a query parameter, so it cannot get out of sync. It also described the `Promise.all` behaviour backwards.
   - I reviewed Code0's diff before keeping it. It set `list` to `null` when the list request failed and then called `setData(null)`, which would crash the page at `data.items`. If stats failed, they disappeared with no message.
-- **Final outcome:** I kept the `Promise.allSettled` idea but rewrote the logic. A failed list request now goes to the `catch` block and shows an error. A failed stats request keeps the list visible and shows "Could not load statistics". I tested it by temporarily renaming the `/stats` route so the request failed (see the screenshot in section 7), then restored it.
+- **Final outcome:** I kept the `Promise.allSettled` idea but rewrote the logic. A failed list request now goes to the `catch` block and shows an error. A failed stats request keeps the list visible and shows "Could not load statistics". I tested it by temporarily renaming the `/stats` route so the request failed (see the error-handling screenshot in section 7), then restored it.
+
+Code0's proposed diff:
+![Code0 task 2 diff](docs/screenshots/code0-task2-diff.png)
+
+Code0's applied edit (sets `list` and `stats` to `null` on failure, which I then corrected):
+![Code0 task 2 edit](docs/screenshots/code0-task2-edit.png)
 
 ### Task 3 — Writing a test for cross-user access
 - **What I asked Code0:** "Add one Jest + Supertest test to server/tests/applications.test.js that checks a user cannot change the status of another user's application (should return 404 and the status in the database must stay unchanged). Follow the style of the existing tests. Don't change any other file."
 - **How it helped:** It wrote a correct test: a second user tries to update and delete the first user's application, gets 404 both times, sees an empty list, and the database record is unchanged.
 - **What I verified independently:** After the change, `npm test` showed **1 failing test** in the existing stats test (expected 3 applications, received 1). Using `git diff`, I found that Code0 had also, without being asked, removed `.set(auth(token))` from two lines in the stats test. Those requests were then rejected with 401, so only one application was created.
 - **Final outcome:** I kept Code0's new test, restored the two removed authentication lines, and confirmed that all **20 tests pass**.
+
+![Code0 task 3](docs/screenshots/code0-task3-test.png)
+
+### Code0 response time
+The free model was sometimes slow. This first question got no answer after about 7 minutes, so I started a new session with a shorter question:
+
+![Code0 slow response](docs/screenshots/code0-slow-response.png)
 
 ## Testing and debugging notes
 
